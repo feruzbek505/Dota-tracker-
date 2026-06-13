@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dota 2 Match Tracker — King Julian</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0b0b0e;
+  --surface:   #111115;
+  --surface2:  #18181e;
+  --surface3:  #1e1e26;
+  --border:    rgba(255,255,255,0.07);
+  --teal:      #00e6b9;
+  --teal-dim:  rgba(0,230,185,0.12);
+  --teal-glow: rgba(0,230,185,0.28);
+  --gold:      #f0c040;
+  --red:       #ff4d6d;
+  --text:      #dde8e5;
+  --muted:     rgba(221,232,229,0.4);
+  --radius:    14px;
+  --radius-sm: 9px;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: 270px 1fr 290px;
+  min-height: 100vh;
+}
+
+.panel {
+  padding: 24px 20px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+}
+.panel:last-child { border-right: none; }
+
+.section-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+/* ── Profile ── */
+.profile-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.avatar-wrap { position: relative; width: 72px; height: 72px; }
+.avatar {
+  width: 72px; height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1a3a32 0%, #0d2620 100%);
+  border: 2px solid var(--teal);
+  box-shadow: 0 0 14px var(--teal-glow);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 900; color: var(--teal);
+  letter-spacing: -0.02em; user-select: none;
+}
+.online-dot {
+  position: absolute; bottom: 3px; right: 3px;
+  width: 11px; height: 11px;
+  background: var(--teal); border-radius: 50%;
+  border: 2px solid var(--surface2);
+  box-shadow: 0 0 6px var(--teal);
+  animation: blink 2.2s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+.player-name { font-size: 18px; font-weight: 900; color: var(--text); letter-spacing: -0.02em; }
+.player-rank {
+  font-size: 11px; font-weight: 600; color: var(--gold);
+  background: rgba(240,192,64,0.1); border: 1px solid rgba(240,192,64,0.2);
+  border-radius: 20px; padding: 2px 10px; letter-spacing: 0.05em;
+}
+.profile-stats {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  width: 100%; border-top: 1px solid var(--border);
+  padding-top: 14px; gap: 4px;
+}
+.pstat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pstat-val { font-size: 16px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+.pstat-lbl { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* ── Search ── */
+.search-wrap { position: relative; }
+.search-wrap input {
+  width: 100%; background: var(--surface3);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 9px 12px 9px 36px; color: var(--text);
+  font-family: inherit; font-size: 13px; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-wrap input:focus {
+  border-color: rgba(0,230,185,0.35);
+  box-shadow: 0 0 0 3px rgba(0,230,185,0.08);
+}
+.search-wrap input::placeholder { color: var(--muted); }
+.search-icon {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); font-size: 15px; pointer-events: none;
+}
+
+/* ── Match cards ── */
+.match-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+  display: flex; align-items: center; gap: 12px;
+  cursor: pointer; margin-bottom: 8px;
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+}
+.match-card:last-child { margin-bottom: 0; }
+.match-card:hover {
+  border-color: rgba(0,230,185,0.25);
+  box-shadow: 0 0 14px rgba(0,230,185,0.08);
+  transform: translateX(3px);
+}
+.match-hero-icon {
+  width: 46px; height: 46px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; flex-shrink: 0;
+}
+.match-hero-icon.wk  { background: rgba(0,230,185,0.1); border: 1px solid rgba(0,230,185,0.2); }
+.match-hero-icon.pdg { background: rgba(255,77,109,0.1); border: 1px solid rgba(255,77,109,0.2); }
+.match-info { flex: 1; min-width: 0; }
+.match-hero-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.match-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.match-badge {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; padding: 3px 9px; border-radius: 20px; flex-shrink: 0;
+}
+.badge-win  { background: rgba(0,230,185,0.12); color: var(--teal); border: 1px solid rgba(0,230,185,0.25); }
+.badge-loss { background: rgba(255,77,109,0.12); color: var(--red);  border: 1px solid rgba(255,77,109,0.25); }
+
+/* ── Match detail card ── */
+.match-detail-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.match-detail-card:hover {
+  border-color: rgba(0,230,185,0.18);
+  box-shadow: 0 0 20px rgba(0,230,185,0.08);
+}
+.detail-header {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 16px;
+}
+.detail-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.detail-meta  { font-size: 11px; color: var(--muted); }
+
+.hero-row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.hero-big-icon {
+  width: 58px; height: 58px; border-radius: 13px;
+  background: rgba(255,77,109,0.1); border: 1px solid rgba(255,77,109,0.25);
+  display: flex; align-items: center; justify-content: center; font-size: 28px;
+}
+.hero-big-name { font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+.hero-big-role { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.kda-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 16px; }
+.kda-stat { background: var(--surface3); border-radius: var(--radius-sm); padding: 10px 8px; text-align: center; }
+.kda-val { font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+.kda-val.green { color: var(--teal); }
+.kda-val.red   { color: var(--red); }
+.kda-lbl { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 2px; }
+
+.match-result-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  background: rgba(0,230,185,0.06); border: 1px solid rgba(0,230,185,0.15);
+  border-radius: var(--radius-sm);
+}
+.result-text { font-size: 13px; font-weight: 700; color: var(--teal); }
+.result-meta { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+/* ── Graph ── */
+.graph-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px; flex: 1;
+}
+.graph-title { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 16px; }
+.graph-svg { width: 100%; height: 100%; }
+.y-labels {
+  display: flex; flex-direction: column;
+  justify-content: space-between; padding: 2px 0;
+}
+.y-lbl { font-size: 10px; color: var(--muted); width: 32px; text-align: right; padding-right: 6px; }
+.x-labels { display: flex; justify-content: space-between; padding: 6px 0 0 36px; }
+.x-lbl { font-size: 10px; color: var(--muted); }
+
+/* ── Ring card ── */
+.ring-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
+}
+.ring-card:hover {
+  border-color: rgba(0,230,185,0.3);
+  box-shadow: 0 0 32px var(--teal-glow), 0 0 8px rgba(0,230,185,0.15);
+  transform: scale(1.02);
+}
+.ring-wrap { position: relative; width: 110px; height: 110px; }
+.ring-svg { width: 110px; height: 110px; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: rgba(0,230,185,0.1); stroke-width: 7; }
+.ring-fg {
+  fill: none; stroke: var(--teal); stroke-width: 7; stroke-linecap: round;
+  stroke-dasharray: 295.31; stroke-dashoffset: 295.31;
+  filter: drop-shadow(0 0 5px rgba(0,230,185,0.85));
+  transition: stroke-dashoffset 1.6s cubic-bezier(0.4,0,0.2,1);
+}
+.ring-fg.filled { stroke-dashoffset: 103.36; }
+.ring-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+.ring-skull { font-size: 28px; line-height: 1; filter: drop-shadow(0 0 8px rgba(0,230,185,0.5)); }
+.ring-pct   { font-size: 20px; font-weight: 900; color: var(--text); letter-spacing: -0.03em; line-height: 1; }
+.ring-sub   { font-size: 9px; font-weight: 700; color: rgba(0,230,185,0.55); letter-spacing: 0.14em; text-transform: uppercase; }
+.perf-title { font-size: 13px; font-weight: 700; color: var(--text); text-align: center; }
+.perf-sub   { font-size: 11px; color: var(--muted); text-align: center; margin-top: -6px; }
+
+/* ── Hero stats ── */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.stat-tile {
+  background: var(--surface3); border-radius: var(--radius-sm);
+  padding: 12px 8px; text-align: center;
+  border: 1px solid transparent;
+  transition: border-color 0.2s, background 0.2s;
+}
+.stat-tile:hover { border-color: rgba(0,230,185,0.18); background: rgba(0,230,185,0.05); }
+.stat-val { font-size: 18px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+.stat-val.teal { color: var(--teal); }
+.stat-lbl { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 3px; }
+
+/* ── Items ── */
+.items-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.item-tile {
+  background: var(--surface3); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 10px;
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+.item-tile:hover {
+  border-color: rgba(0,230,185,0.22);
+  background: rgba(0,230,185,0.05);
+  transform: scale(1.03);
+}
+.item-icon {
+  width: 36px; height: 36px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.item-name { font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.2; }
+.item-desc { font-size: 10px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="dashboard">
+
+  <!-- LEFT PANEL -->
+  <aside class="panel">
+
+    <div>
+      <p class="section-label">Player Profile</p>
+      <div class="profile-card">
+        <div class="avatar-wrap">
+          <div class="avatar">KJ</div>
+          <span class="online-dot"></span>
+        </div>
+        <div class="player-name">King Julian</div>
+        <div class="player-rank">⭐ Divine I</div>
+        <div class="profile-stats">
+          <div class="pstat">
+            <span class="pstat-val">1 204</span>
+            <span class="pstat-lbl">MMR</span>
+          </div>
+          <div class="pstat">
+            <span class="pstat-val">89</span>
+            <span class="pstat-lbl">Matches</span>
+          </div>
+          <div class="pstat">
+            <span class="pstat-val">65%</span>
+            <span class="pstat-lbl">WR</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" placeholder="Search hero or match…" />
+    </div>
+
+    <div>
+      <p class="section-label">Recent Matches</p>
+      <div class="match-card">
+        <div class="match-hero-icon wk">💀</div>
+        <div class="match-info">
+          <div class="match-hero-name">Wraith King</div>
+          <div class="match-sub">Winrate 65% · KDA 12/4/8</div>
+        </div>
+        <span class="match-badge badge-win">Victory</span>
+      </div>
+      <div class="match-card">
+        <div class="match-hero-icon pdg">🪝</div>
+        <div class="match-info">
+          <div class="match-hero-name">Pudge</div>
+          <div class="match-sub">KDA 4/8/7 · 38 min</div>
+        </div>
+        <span class="match-badge badge-loss">Defeat</span>
+      </div>
+      <div class="match-card">
+        <div class="match-hero-icon wk">💀</div>
+        <div class="match-info">
+          <div class="match-hero-name">Wraith King</div>
+          <div class="match-sub">KDA 9/3/11 · 42 min</div>
+        </div>
+        <span class="match-badge badge-win">Victory</span>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- CENTER PANEL -->
+  <main class="panel" style="border-right: 1px solid var(--border);">
+
+    <div>
+      <p class="section-label">Match Details</p>
+      <div class="match-detail-card">
+        <div class="detail-header">
+          <span class="detail-title">Victory — Ranked Match</span>
+          <span class="detail-meta">42:17 · Apr 12</span>
+        </div>
+        <div class="hero-row">
+          <div class="hero-big-icon">🪝</div>
+          <div>
+            <div class="hero-big-name">Pudge</div>
+            <div class="hero-big-role">Offlane / Support</div>
+          </div>
+          <div style="margin-left:auto; text-align:right;">
+            <div style="font-size:11px; color:var(--muted);">Damage dealt</div>
+            <div style="font-size:16px; font-weight:800; color:var(--red);">24 870</div>
+          </div>
+        </div>
+        <div class="kda-row">
+          <div class="kda-stat">
+            <div class="kda-val green">12</div>
+            <div class="kda-lbl">Kills</div>
+          </div>
+          <div class="kda-stat">
+            <div class="kda-val red">4</div>
+            <div class="kda-lbl">Deaths</div>
+          </div>
+          <div class="kda-stat">
+            <div class="kda-val">8</div>
+            <div class="kda-lbl">Assists</div>
+          </div>
+          <div class="kda-stat">
+            <div class="kda-val" style="color:var(--gold)">5.0</div>
+            <div class="kda-lbl">KDA</div>
+          </div>
+        </div>
+        <div class="match-result-bar">
+          <span style="font-size:16px;">🏆</span>
+          <span class="result-text">Match Won</span>
+          <span class="result-meta">GPM 650 · XPM 712</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <p class="section-label">Net Worth Graph</p>
+      <div class="graph-card" style="flex:1; display:flex; flex-direction:column;">
+        <div class="graph-title">Gold over time — Wraith King vs enemy team</div>
+        <div style="display:flex; flex:1; min-height:0;">
+          <div class="y-labels">
+            <span class="y-lbl">30k</span>
+            <span class="y-lbl">20k</span>
+            <span class="y-lbl">10k</span>
+            <span class="y-lbl">0</span>
+          </div>
+          <div style="flex:1; position:relative; height:180px;">
+            <svg class="graph-svg" viewBox="0 0 400 140" preserveAspectRatio="none">
+              <line x1="0" y1="0"   x2="400" y2="0"   stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+              <line x1="0" y1="46"  x2="400" y2="46"  stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+              <line x1="0" y1="93"  x2="400" y2="93"  stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+              <line x1="0" y1="140" x2="400" y2="140" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+              <polyline
+                points="0,130 40,118 80,112 120,100 160,96 200,90 240,82 280,76 320,70 360,66 400,60"
+                fill="none" stroke="rgba(255,77,109,0.4)" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <defs>
+                <linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%"   stop-color="#00e6b9" stop-opacity="0.25"/>
+                  <stop offset="100%" stop-color="#00e6b9" stop-opacity="0"/>
+                </linearGradient>
+                <clipPath id="reveal">
+                  <rect id="revealRect" x="0" y="0" width="0" height="140"/>
+                </clipPath>
+              </defs>
+              <polygon
+                points="0,140 0,135 40,115 80,95 120,78 160,62 200,48 240,36 280,26 320,18 360,12 400,6 400,140"
+                fill="url(#gfill)" clip-path="url(#reveal)"/>
+              <polyline
+                points="0,135 40,115 80,95 120,78 160,62 200,48 240,36 280,26 320,18 360,12 400,6"
+                fill="none" stroke="#00e6b9" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round"
+                style="filter:drop-shadow(0 0 4px rgba(0,230,185,0.7))"
+                clip-path="url(#reveal)"/>
+              <g id="dots" opacity="0">
+                <circle cx="0"   cy="135" r="3.5" fill="#00e6b9"/>
+                <circle cx="80"  cy="95"  r="3.5" fill="#00e6b9"/>
+                <circle cx="160" cy="62"  r="3.5" fill="#00e6b9"/>
+                <circle cx="240" cy="36"  r="3.5" fill="#00e6b9"/>
+                <circle cx="320" cy="18"  r="3.5" fill="#00e6b9"/>
+                <circle cx="400" cy="6"   r="3.5" fill="#00e6b9"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="x-labels">
+          <span class="x-lbl">0:00</span>
+          <span class="x-lbl">10:00</span>
+          <span class="x-lbl">20:00</span>
+          <span class="x-lbl">30:00</span>
+          <span class="x-lbl">40:00</span>
+        </div>
+        <div style="display:flex; gap:16px; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+          <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
+            <span style="display:inline-block; width:18px; height:2px; background:var(--teal); border-radius:2px;"></span>
+            Wraith King
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
+            <span style="display:inline-block; width:18px; height:1px; background:rgba(255,77,109,0.5); border-top:1px dashed rgba(255,77,109,0.5);"></span>
+            Enemy avg
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="panel">
+
+    <div>
+      <p class="section-label">Hero Performance</p>
+      <div class="ring-card">
+        <div class="ring-wrap">
+          <svg class="ring-svg" viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg">
+            <circle class="ring-bg" cx="55" cy="55" r="47"/>
+            <circle class="ring-fg" id="ring" cx="55" cy="55" r="47"/>
+          </svg>
+          <div class="ring-center">
+            <span class="ring-skull">💀</span>
+            <span class="ring-pct">65%</span>
+            <span class="ring-sub">Winrate</span>
+          </div>
+        </div>
+        <div class="perf-title">Wraith King</div>
+        <div class="perf-sub">Based on last 89 matches</div>
+      </div>
+    </div>
+
+    <div>
+      <p class="section-label">Hero Stats</p>
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="stat-val teal">10/2/12</div>
+          <div class="stat-lbl">Avg KDA</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-val">89</div>
+          <div class="stat-lbl">Matches</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-val" style="color:var(--gold);">650</div>
+          <div class="stat-lbl">Avg GPM</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <p class="section-label">Core Items</p>
+      <div class="items-grid">
+        <div class="item-tile">
+          <div class="item-icon" style="background:rgba(255,77,109,0.12); border:1px solid rgba(255,77,109,0.2);">⚔️</div>
+          <div>
+            <div class="item-name">Desolator</div>
+            <div class="item-desc">−7 armor on hit</div>
+          </div>
+        </div>
+        <div class="item-tile">
+          <div class="item-icon" style="background:rgba(0,180,255,0.12); border:1px solid rgba(0,180,255,0.2);">⚡</div>
+          <div>
+            <div class="item-name">Blink Dagger</div>
+            <div class="item-desc">1200 unit blink</div>
+          </div>
+        </div>
+        <div class="item-tile">
+          <div class="item-icon" style="background:rgba(240,192,64,0.12); border:1px solid rgba(240,192,64,0.2);">🛡️</div>
+          <div>
+            <div class="item-name">Black King Bar</div>
+            <div class="item-desc">Spell immunity</div>
+          </div>
+        </div>
+        <div class="item-tile">
+          <div class="item-icon" style="background:rgba(0,230,185,0.12); border:1px solid rgba(0,230,185,0.2);">💪</div>
+          <div>
+            <div class="item-name">Armlet</div>
+            <div class="item-desc">+100 HP toggle</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:auto; padding-top:12px; border-top:1px solid var(--border);">
+      <div style="font-size:10px; color:var(--muted); text-align:center; letter-spacing:0.06em;">
+        DOTA 2 TRACKER · LAST SYNC 2 MIN AGO
+      </div>
+    </div>
+
+  </aside>
+
+</div>
+
+<script>
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      document.getElementById('ring').classList.add('filled');
+    }, 300);
+    setTimeout(() => {
+      const rect = document.getElementById('revealRect');
+      let w = 0;
+      const step = () => {
+        w += 4;
+        rect.setAttribute('width', Math.min(w, 400));
+        if (w < 400) requestAnimationFrame(step);
+        else document.getElementById('dots').style.opacity = '1';
+      };
+      requestAnimationFrame(step);
+    }, 400);
+  });
+</script>
+
+</body>
+</html>
